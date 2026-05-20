@@ -1,5 +1,8 @@
 ﻿import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./contexts/AuthContext";
+import ProtectedRoute from "./components/ProtectedRoute";
 import AppLayout from "./components/layout/AppLayout";
+import LoginPage from "./pages/auth/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import POSPage from "./pages/POSPage";
 import InventoryPage from "./pages/InventoryPage";
@@ -10,18 +13,24 @@ import SettingsPage from "./pages/SettingsPage";
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="/pos" element={<POSPage />} />
-          <Route path="/inventory" element={<InventoryPage />} />
-          <Route path="/vendors" element={<VendorsPage />} />
-          <Route path="/delivery" element={<DeliveryPage />} />
-          <Route path="/payments" element={<PaymentsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+
+          <Route element={<ProtectedRoute />}>
+            <Route element={<AppLayout />}>
+              <Route index element={<DashboardPage />} />
+              <Route path="/pos" element={<POSPage />} />
+              <Route path="/inventory" element={<InventoryPage />} />
+              <Route path="/vendors" element={<VendorsPage />} />
+              <Route path="/delivery" element={<DeliveryPage />} />
+              <Route path="/payments" element={<PaymentsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Route>
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
