@@ -7,8 +7,8 @@ export async function apiRequest(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: {
-      "Content-Type": "application/json",
       Accept: "application/json",
+      "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
@@ -17,7 +17,13 @@ export async function apiRequest(path, options = {}) {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(data?.message || "Request failed");
+    const message =
+      data?.message ||
+      data?.errors?.email?.[0] ||
+      data?.errors?.password?.[0] ||
+      "Request failed.";
+
+    throw new Error(message);
   }
 
   return data;

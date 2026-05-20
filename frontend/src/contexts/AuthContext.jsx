@@ -1,44 +1,62 @@
 ﻿import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { apiRequest } from "../lib/api";
 
 const AuthContext = createContext(null);
-
-const demoUser = {
-  id: 1,
-  name: "Admin User",
-  email: "admin@khmerpos.com",
-  role: "Super Admin",
-};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isBooting, setIsBooting] = useState(true);
 
   useEffect(() => {
-    const savedToken = localStorage.getItem("auth_token");
-    const savedUser = localStorage.getItem("auth_user");
+    async function bootAuth() {
+      const savedToken = localStorage.getItem("auth_token");
 
-    if (savedToken && savedUser) {
-      setUser(JSON.parse(savedUser));
+      if (!savedToken) {
+        setIsBooting(false);
+        return;
+      }
+
+      try {
+        const response = await apiRequest("/auth/me");
+        setUser(response.data.user);
+        localStorage.setItem("auth_user", JSON.stringify(response.data.user));
+      } catch {
+        localStorage.removeItem("auth_token");
+        localStorage.removeItem("auth_user");
+        setUser(null);
+      } finally {
+        setIsBooting(false);
+      }
     }
 
-    setIsBooting(false);
+    bootAuth();
   }, []);
 
-  function login({ email, password }) {
-    if (!email || !password) {
-      throw new Error("Email and password are required.");
-    }
+  async function login({ email, password }) {
+    const response = await apiRequest("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
 
-    const token = "demo-token-for-local-development";
+    const token = response.data.token;
+    const loggedInUser = response.data.user;
 
     localStorage.setItem("auth_token", token);
-    localStorage.setItem("auth_user", JSON.stringify(demoUser));
-    setUser(demoUser);
+    localStorage.setItem("auth_user", JSON.stringify(loggedInUser));
+    setUser(loggedInUser);
 
-    return demoUser;
+    return loggedInUser;
   }
 
-  function logout() {
+  async function logout() {
+    try {
+      await apiRequest("/auth/logout", {
+        method: "POST",
+      });
+    } catch {
+      // Ignore logout API failure and clear local session.
+    }
+
     localStorage.removeItem("auth_token");
     localStorage.removeItem("auth_user");
     setUser(null);

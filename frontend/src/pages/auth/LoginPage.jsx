@@ -12,7 +12,9 @@ export default function LoginPage() {
     email: "admin@khmerpos.com",
     password: "password",
   });
+
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const redirectTo = location.state?.from?.pathname || "/";
 
@@ -27,15 +29,18 @@ export default function LoginPage() {
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    setIsSubmitting(true);
 
     try {
-      login(form);
+      await login(form);
       navigate(redirectTo, { replace: true });
     } catch (exception) {
       setError(exception.message || "Unable to login.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -88,7 +93,7 @@ export default function LoginPage() {
                 Login to Admin
               </h2>
               <p className="mt-2 text-sm text-slate-500">
-                Use demo account for local development.
+                Use your KhmerPOS admin account.
               </p>
             </div>
 
@@ -112,6 +117,7 @@ export default function LoginPage() {
                     onChange={handleChange}
                     className="w-full border-0 bg-transparent text-sm font-semibold text-slate-900 outline-none"
                     placeholder="admin@khmerpos.com"
+                    disabled={isSubmitting}
                   />
                 </div>
               </div>
@@ -129,12 +135,16 @@ export default function LoginPage() {
                     onChange={handleChange}
                     className="w-full border-0 bg-transparent text-sm font-semibold text-slate-900 outline-none"
                     placeholder="password"
+                    disabled={isSubmitting}
                   />
                 </div>
               </div>
 
-              <button className="w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-blue-700">
-                Login
+              <button
+                disabled={isSubmitting}
+                className="w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
+              >
+                {isSubmitting ? "Logging in..." : "Login"}
               </button>
             </form>
 
