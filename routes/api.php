@@ -1,5 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\BranchController;
+use App\Http\Controllers\Api\V1\Admin\BusinessController;
+use App\Http\Controllers\Api\V1\Admin\CategoryController;
+use App\Http\Controllers\Api\V1\Admin\DashboardController;
+use App\Http\Controllers\Api\V1\Admin\InventoryController;
+use App\Http\Controllers\Api\V1\Admin\ProductController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,5 +28,20 @@ Route::prefix('v1')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
             Route::post('/logout', [AuthController::class, 'logout']);
         });
+    });
+
+    Route::middleware('auth:sanctum')->prefix('admin')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index']);
+
+        Route::apiResource('businesses', BusinessController::class);
+        Route::apiResource('branches', BranchController::class);
+        Route::apiResource('categories', CategoryController::class);
+        Route::apiResource('products', ProductController::class);
+
+        Route::get('/inventory/stocks', [InventoryController::class, 'index']);
+        Route::get('/inventory/movements', [InventoryController::class, 'movements']);
+        Route::post('/inventory/stock-in', [InventoryController::class, 'stockIn']);
+        Route::post('/inventory/stock-out', [InventoryController::class, 'stockOut']);
+        Route::post('/inventory/adjust', [InventoryController::class, 'adjust']);
     });
 });
