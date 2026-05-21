@@ -1,4 +1,4 @@
-﻿export const API_BASE_URL =
+export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api/v1";
 
 export async function apiRequest(path, options = {}) {
@@ -21,10 +21,19 @@ export async function apiRequest(path, options = {}) {
       data?.message ||
       data?.errors?.email?.[0] ||
       data?.errors?.password?.[0] ||
+      data?.errors?.quantity?.[0] ||
       "Request failed.";
 
     throw new Error(message);
   }
 
   return data;
+}
+
+export function getPaginatorItems(response) {
+  return response?.data?.data || [];
+}
+
+export function getResponseData(response) {
+  return response?.data || null;
 }
