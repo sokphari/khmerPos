@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   LayoutDashboard,
   ShoppingCart,
+  ClipboardList,
   Boxes,
   Store,
   Truck,
@@ -20,7 +21,8 @@ import { useAuth } from "../../contexts/AuthContext";
 
 const navigation = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
-  { label: "POS Orders", href: "/pos", icon: ShoppingCart },
+  { label: "POS", href: "/pos", icon: ShoppingCart },
+  { label: "Orders", href: "/orders", icon: ClipboardList },
   { label: "Businesses", href: "/businesses", icon: Building2 },
   { label: "Branches", href: "/branches", icon: MapPin },
   { label: "Products", href: "/products", icon: PackageSearch },
@@ -38,8 +40,12 @@ const pageTitles = {
     subtitle: "Monitor POS, sales, delivery, vendors, and inventory.",
   },
   "/pos": {
-    title: "POS Orders",
-    subtitle: "Create and manage dine-in, takeaway, and delivery orders.",
+    title: "Restaurant POS",
+    subtitle: "Create dine-in, takeaway, and delivery POS orders.",
+  },
+  "/orders": {
+    title: "Order Management",
+    subtitle: "View orders, update statuses, print receipt, and print KOT.",
   },
   "/businesses": {
     title: "Business Management",

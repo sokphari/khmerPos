@@ -5,6 +5,7 @@ import AppLayout from "./components/layout/AppLayout";
 import LoginPage from "./pages/auth/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import POSPage from "./pages/POSPage";
+import OrdersPage from "./pages/OrdersPage";
 import BusinessesPage from "./pages/BusinessesPage";
 import BranchesPage from "./pages/BranchesPage";
 import ProductsPage from "./pages/ProductsPage";
@@ -26,6 +27,7 @@ export default function App() {
             <Route element={<AppLayout />}>
               <Route index element={<DashboardPage />} />
               <Route path="/pos" element={<POSPage />} />
+              <Route path="/orders" element={<OrdersPage />} />
               <Route path="/businesses" element={<BusinessesPage />} />
               <Route path="/branches" element={<BranchesPage />} />
               <Route path="/products" element={<ProductsPage />} />
