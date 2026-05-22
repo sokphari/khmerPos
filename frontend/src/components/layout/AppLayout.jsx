@@ -13,12 +13,16 @@ import {
   LogOut,
   PackageSearch,
   Tags,
+  Building2,
+  MapPin,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 
 const navigation = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "POS Orders", href: "/pos", icon: ShoppingCart },
+  { label: "Businesses", href: "/businesses", icon: Building2 },
+  { label: "Branches", href: "/branches", icon: MapPin },
   { label: "Products", href: "/products", icon: PackageSearch },
   { label: "Categories", href: "/categories", icon: Tags },
   { label: "Inventory", href: "/inventory", icon: Boxes },
@@ -36,6 +40,14 @@ const pageTitles = {
   "/pos": {
     title: "POS Orders",
     subtitle: "Create and manage dine-in, takeaway, and delivery orders.",
+  },
+  "/businesses": {
+    title: "Business Management",
+    subtitle: "Manage companies, restaurants, and future SaaS tenants.",
+  },
+  "/branches": {
+    title: "Branch Management",
+    subtitle: "Manage physical branches, stores, and operating locations.",
   },
   "/products": {
     title: "Product Management",
