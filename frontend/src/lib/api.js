@@ -17,11 +17,13 @@ export async function apiRequest(path, options = {}) {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
+    const firstValidationMessage = data?.errors
+      ? Object.values(data.errors)?.flat()?.[0]
+      : null;
+
     const message =
+      firstValidationMessage ||
       data?.message ||
-      data?.errors?.email?.[0] ||
-      data?.errors?.password?.[0] ||
-      data?.errors?.quantity?.[0] ||
       "Request failed.";
 
     throw new Error(message);

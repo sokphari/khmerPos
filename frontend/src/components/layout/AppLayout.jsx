@@ -1,4 +1,4 @@
-﻿import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -11,12 +11,16 @@ import {
   Menu,
   X,
   LogOut,
+  PackageSearch,
+  Tags,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 
 const navigation = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "POS Orders", href: "/pos", icon: ShoppingCart },
+  { label: "Products", href: "/products", icon: PackageSearch },
+  { label: "Categories", href: "/categories", icon: Tags },
   { label: "Inventory", href: "/inventory", icon: Boxes },
   { label: "Vendors", href: "/vendors", icon: Store },
   { label: "Delivery", href: "/delivery", icon: Truck },
@@ -32,6 +36,14 @@ const pageTitles = {
   "/pos": {
     title: "POS Orders",
     subtitle: "Create and manage dine-in, takeaway, and delivery orders.",
+  },
+  "/products": {
+    title: "Product Management",
+    subtitle: "Manage products, prices, images, and stock setup.",
+  },
+  "/categories": {
+    title: "Category Management",
+    subtitle: "Organize products into POS and marketplace categories.",
   },
   "/inventory": {
     title: "Inventory Management",
@@ -60,7 +72,7 @@ function SidebarContent({ onNavigate }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-10">
+      <div className="mb-6">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-lg font-black text-white">
           KP
         </div>
@@ -70,7 +82,7 @@ function SidebarContent({ onNavigate }) {
         </p>
       </div>
 
-      <nav className="space-y-2">
+      <nav className="space-y-1 overflow-y-auto pr-1">
         {navigation.map((item) => {
           const Icon = item.icon;
 
@@ -96,7 +108,7 @@ function SidebarContent({ onNavigate }) {
         })}
       </nav>
 
-      <div className="mt-auto space-y-4">
+      <div className="mt-auto space-y-4 pt-4">
         <div className="rounded-2xl bg-slate-50 p-4">
           <p className="text-sm font-black text-slate-950">{user?.name}</p>
           <p className="mt-1 text-xs font-semibold text-slate-500">
