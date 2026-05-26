@@ -8,6 +8,7 @@ import {
   Store,
   Truck,
   CreditCard,
+  Users,
   Settings,
   Menu,
   X,
@@ -30,6 +31,7 @@ const navigation = [
   { label: "Inventory", href: "/inventory", icon: Boxes },
   { label: "Vendors", href: "/vendors", icon: Store },
   { label: "Delivery", href: "/delivery", icon: Truck },
+  { label: "Customers", href: "/customers", icon: Users },
   { label: "Payments", href: "/payments", icon: CreditCard },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
@@ -74,6 +76,10 @@ const pageTitles = {
   "/delivery": {
     title: "Hyperlocal Delivery",
     subtitle: "Assign riders and monitor delivery order statuses.",
+  },
+  "/customers": {
+    title: "Customer Management",
+    subtitle: "Manage customer profiles, loyalty points, and order history.",
   },
   "/payments": {
     title: "Payments",

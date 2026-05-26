@@ -15,6 +15,7 @@ class Order extends Model
         'business_id',
         'branch_id',
         'created_by',
+        'customer_id',
         'order_type',
         'order_source',
         'table_label',
@@ -53,6 +54,11 @@ class Order extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
     public function items()
     {
         return $this->hasMany(OrderItem::class);
@@ -66,5 +72,10 @@ class Order extends Model
     public function statusHistories()
     {
         return $this->hasMany(OrderStatusHistory::class);
+    }
+
+    public function deliveryAssignment()
+    {
+        return $this->hasOne(DeliveryAssignment::class);
     }
 }

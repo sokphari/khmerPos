@@ -13,6 +13,7 @@ import CategoriesPage from "./pages/CategoriesPage";
 import InventoryPage from "./pages/InventoryPage";
 import VendorsPage from "./pages/VendorsPage";
 import DeliveryPage from "./pages/DeliveryPage";
+import CustomersPage from "./pages/CustomersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import SettingsPage from "./pages/SettingsPage";
 
@@ -35,6 +36,7 @@ export default function App() {
               <Route path="/inventory" element={<InventoryPage />} />
               <Route path="/vendors" element={<VendorsPage />} />
               <Route path="/delivery" element={<DeliveryPage />} />
+              <Route path="/customers" element={<CustomersPage />} />
               <Route path="/payments" element={<PaymentsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>

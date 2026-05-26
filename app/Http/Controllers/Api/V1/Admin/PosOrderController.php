@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\InventoryStock;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -21,7 +22,7 @@ class PosOrderController extends Controller
 {
     public function index(): JsonResponse
     {
-        $orders = Order::with(['business', 'branch', 'items', 'payments'])
+        $orders = Order::with(['business', 'branch', 'customer', 'items', 'payments'])
             ->where('order_source', 'pos')
             ->latest()
             ->paginate(50);
@@ -41,6 +42,7 @@ class PosOrderController extends Controller
             'data' => $order->load([
                 'business',
                 'branch',
+                'customer',
                 'items.product',
                 'payments',
                 'statusHistories',
@@ -74,6 +76,8 @@ class PosOrderController extends Controller
 
             $businessId = $validated['business_id'] ?? $firstProduct?->business_id;
             $branchId = $validated['branch_id'] ?? $firstProduct?->branch_id;
+
+            $customer = $this->resolveCustomer($validated);
 
             $subtotal = 0;
             $preparedItems = [];
@@ -122,6 +126,7 @@ class PosOrderController extends Controller
                 'business_id' => $businessId,
                 'branch_id' => $branchId,
                 'created_by' => auth()->id(),
+                'customer_id' => $customer?->id,
                 'order_type' => $validated['order_type'],
                 'order_source' => 'pos',
                 'table_label' => $validated['table_label'] ?? null,
@@ -220,7 +225,23 @@ class PosOrderController extends Controller
                 'note' => 'POS order created.',
             ]);
 
-            return $order->load(['business', 'branch', 'items', 'payments', 'statusHistories']);
+            if ($customer) {
+                $customer->increment('total_orders');
+
+                if ($isPaid) {
+                    $customer->increment('loyalty_points', (int) floor($grandTotal));
+                    $customer->increment('total_spent', $grandTotal);
+                }
+            }
+
+            return $order->load([
+                'business',
+                'branch',
+                'customer',
+                'items',
+                'payments',
+                'statusHistories',
+            ]);
         });
 
         return response()->json([
@@ -264,10 +285,45 @@ class PosOrderController extends Controller
             'data' => $order->load([
                 'business',
                 'branch',
+                'customer',
                 'items.product',
                 'payments',
                 'statusHistories',
             ]),
+        ]);
+    }
+
+    private function resolveCustomer(array $validated): ?Customer
+    {
+        $name = $validated['customer_name'] ?? null;
+        $phone = $validated['customer_phone'] ?? null;
+
+        if (empty($name) && empty($phone)) {
+            return null;
+        }
+
+        if (!empty($phone)) {
+            $customer = Customer::firstOrCreate(
+                ['phone' => $phone],
+                [
+                    'name' => $name ?: 'Walk-in Customer',
+                    'status' => 'active',
+                ]
+            );
+
+            if (!empty($name) && $customer->name !== $name) {
+                $customer->update(['name' => $name]);
+            }
+
+            return $customer;
+        }
+
+        return Customer::create([
+            'name' => $name,
+            'phone' => null,
+            'email' => null,
+            'address' => null,
+            'status' => 'active',
         ]);
     }
 

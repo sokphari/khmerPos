@@ -22,8 +22,7 @@ return new class extends Migration
                 $table->timestamps();
                 $table->softDeletes();
 
-                $table->index(['status']);
-                $table->index(['created_at']);
+                $table->index('status');
             });
         }
 
@@ -34,8 +33,6 @@ return new class extends Migration
                     ->after('created_by')
                     ->constrained('customers')
                     ->nullOnDelete();
-
-                $table->index('customer_id');
             });
         }
     }
