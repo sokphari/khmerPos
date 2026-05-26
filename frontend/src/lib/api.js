@@ -3,33 +3,50 @@ export const API_BASE_URL =
 
 export async function apiRequest(path, options = {}) {
   const token = localStorage.getItem("auth_token");
+  const controller = new AbortController();
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
-  });
+  const timeoutId = setTimeout(() => {
+    controller.abort();
+  }, 10000);
 
-  const data = await response.json().catch(() => null);
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {}),
+      },
+    });
 
-  if (!response.ok) {
-    const firstValidationMessage = data?.errors
-      ? Object.values(data.errors)?.flat()?.[0]
-      : null;
+    const data = await response.json().catch(() => null);
 
-    const message =
-      firstValidationMessage ||
-      data?.message ||
-      "Request failed.";
+    if (!response.ok) {
+      const firstValidationMessage = data?.errors
+        ? Object.values(data.errors)?.flat()?.[0]
+        : null;
 
-    throw new Error(message);
+      throw new Error(
+        firstValidationMessage ||
+          data?.message ||
+          `Request failed with status ${response.status}`
+      );
+    }
+
+    return data;
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error(
+        `Request timeout for ${path}. Check Laravel backend and API route.`
+      );
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  return data;
 }
 
 export function getPaginatorItems(response) {

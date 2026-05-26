@@ -30,4 +30,9 @@ class OrderPayment extends Model
     {
         return $this->belongsTo(Order::class);
     }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
 }
