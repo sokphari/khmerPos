@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Admin\PosOrderController;
 use App\Http\Controllers\Api\V1\Admin\ProductController;
 use App\Http\Controllers\Api\V1\Admin\ReportController;
 use App\Http\Controllers\Api\V1\Admin\RiderController;
+use App\Http\Controllers\Api\V1\Admin\VendorController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +47,12 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('products', ProductController::class);
         Route::apiResource('customers', CustomerController::class);
         Route::apiResource('riders', RiderController::class);
+
+        Route::get('/vendors/summary', [VendorController::class, 'summary']);
+        Route::post('/vendors/{vendor}/approve', [VendorController::class, 'approve']);
+        Route::post('/vendors/{vendor}/reject', [VendorController::class, 'reject']);
+        Route::post('/vendors/{vendor}/suspend', [VendorController::class, 'suspend']);
+        Route::apiResource('vendors', VendorController::class);
 
         Route::get('/pos/orders', [PosOrderController::class, 'index']);
         Route::post('/pos/orders', [PosOrderController::class, 'store']);
