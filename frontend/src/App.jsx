@@ -11,10 +11,11 @@ import BranchesPage from "./pages/BranchesPage";
 import ProductsPage from "./pages/ProductsPage";
 import CategoriesPage from "./pages/CategoriesPage";
 import InventoryPage from "./pages/InventoryPage";
+import CustomersPage from "./pages/CustomersPage";
 import VendorsPage from "./pages/VendorsPage";
 import DeliveryPage from "./pages/DeliveryPage";
-import CustomersPage from "./pages/CustomersPage";
 import PaymentsPage from "./pages/PaymentsPage";
+import ReportsPage from "./pages/ReportsPage";
 import SettingsPage from "./pages/SettingsPage";
 
 export default function App() {
@@ -34,10 +35,11 @@ export default function App() {
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/categories" element={<CategoriesPage />} />
               <Route path="/inventory" element={<InventoryPage />} />
+              <Route path="/customers" element={<CustomersPage />} />
               <Route path="/vendors" element={<VendorsPage />} />
               <Route path="/delivery" element={<DeliveryPage />} />
-              <Route path="/customers" element={<CustomersPage />} />
               <Route path="/payments" element={<PaymentsPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
           </Route>

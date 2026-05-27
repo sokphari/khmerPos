@@ -8,7 +8,6 @@ import {
   Store,
   Truck,
   CreditCard,
-  Users,
   Settings,
   Menu,
   X,
@@ -17,6 +16,8 @@ import {
   Tags,
   Building2,
   MapPin,
+  Users,
+  FileText,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 
@@ -29,10 +30,11 @@ const navigation = [
   { label: "Products", href: "/products", icon: PackageSearch },
   { label: "Categories", href: "/categories", icon: Tags },
   { label: "Inventory", href: "/inventory", icon: Boxes },
+  { label: "Customers", href: "/customers", icon: Users },
   { label: "Vendors", href: "/vendors", icon: Store },
   { label: "Delivery", href: "/delivery", icon: Truck },
-  { label: "Customers", href: "/customers", icon: Users },
   { label: "Payments", href: "/payments", icon: CreditCard },
+  { label: "Reports", href: "/reports", icon: FileText },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
@@ -69,6 +71,10 @@ const pageTitles = {
     title: "Inventory Management",
     subtitle: "Track stock, stock movement, and low-stock products.",
   },
+  "/customers": {
+    title: "Customer Management",
+    subtitle: "Manage customer profiles, loyalty points, and order history.",
+  },
   "/vendors": {
     title: "Vendor Management",
     subtitle: "Manage restaurants, shops, stores, and future marketplace vendors.",
@@ -77,13 +83,13 @@ const pageTitles = {
     title: "Hyperlocal Delivery",
     subtitle: "Assign riders and monitor delivery order statuses.",
   },
-  "/customers": {
-    title: "Customer Management",
-    subtitle: "Manage customer profiles, loyalty points, and order history.",
-  },
   "/payments": {
     title: "Payments",
     subtitle: "Manage cash, card, Bakong QR, and payment transactions.",
+  },
+  "/reports": {
+    title: "Reports Dashboard",
+    subtitle: "Analyze sales, products, payments, delivery, and inventory alerts.",
   },
   "/settings": {
     title: "System Settings",

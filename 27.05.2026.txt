@@ -1,0 +1,13 @@
+✅ Login/Auth
+✅ Dashboard
+✅ Businesses
+✅ Branches
+✅ Categories
+✅ Products
+✅ Inventory
+✅ POS Order Creation
+✅ Orders + Receipt/KOT
+✅ Payments
+✅ Customers
+✅ Delivery/Riders
+✅ Reports
