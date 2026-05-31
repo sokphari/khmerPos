@@ -1,26 +1,64 @@
 import { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
 import { apiRequest, getPaginatorItems } from "../lib/api";
 import LoadingCard from "../components/ui/LoadingCard";
 import ErrorAlert from "../components/ui/ErrorAlert";
 import EmptyState from "../components/ui/EmptyState";
 
+const paymentMethods = [
+  { value: "cash", label: "Cash" },
+  { value: "card", label: "Card" },
+  { value: "bakong_qr", label: "Bakong QR" },
+  { value: "wallet", label: "Wallet" },
+  { value: "unpaid", label: "Unpaid / Pay Later" },
+];
+
+function formatMoney(value) {
+  return `$${Number(value || 0).toFixed(2)}`;
+}
+
+function getProductPrice(product) {
+  return Number(product.price ?? product.selling_price ?? product.sale_price ?? 0);
+}
+
+function getStock(product) {
+  if (product.stock?.available_qty !== undefined) {
+    return Number(product.stock.available_qty || 0);
+  }
+
+  if (product.inventory_stock?.available_qty !== undefined) {
+    return Number(product.inventory_stock.available_qty || 0);
+  }
+
+  if (product.available_qty !== undefined) {
+    return Number(product.available_qty || 0);
+  }
+
+  return 0;
+}
+
 export default function POSPage() {
   const [products, setProducts] = useState([]);
-  const [orders, setOrders] = useState([]);
-  const [cartItems, setCartItems] = useState([]);
+  const [recentOrders, setRecentOrders] = useState([]);
+
+  const [cart, setCart] = useState([]);
   const [search, setSearch] = useState("");
 
   const [orderType, setOrderType] = useState("dine_in");
   const [tableLabel, setTableLabel] = useState("A1");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("cash");
 
-  const [isPayModalOpen, setIsPayModalOpen] = useState(false);
-  const [createdOrder, setCreatedOrder] = useState(null);
+  const [bakongQrData, setBakongQrData] = useState(null);
+  const [bakongQrImage, setBakongQrImage] = useState("");
+  const [isBakongModalOpen, setIsBakongModalOpen] = useState(false);
+  const [isGeneratingBakong, setIsGeneratingBakong] = useState(false);
+  const [isCheckingBakong, setIsCheckingBakong] = useState(false);
+  const [bakongCheckMessage, setBakongCheckMessage] = useState("");
 
   const [isLoading, setIsLoading] = useState(true);
-  const [isCreatingOrder, setIsCreatingOrder] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
   async function loadData() {
@@ -34,7 +72,7 @@ export default function POSPage() {
       ]);
 
       setProducts(getPaginatorItems(productsResponse));
-      setOrders(getPaginatorItems(ordersResponse));
+      setRecentOrders(getPaginatorItems(ordersResponse));
     } catch (exception) {
       setError(exception.message || "Failed to load POS data.");
     } finally {
@@ -49,138 +87,196 @@ export default function POSPage() {
   const filteredProducts = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
-    if (!keyword) {
-      return products;
-    }
+    return products.filter((product) => {
+      if (!keyword) return true;
 
-    return products.filter((product) =>
-      [product.name, product.sku, product.category?.name]
+      return [product.name, product.sku, product.category?.name]
         .filter(Boolean)
-        .some((value) => value.toLowerCase().includes(keyword))
-    );
+        .some((value) => value.toLowerCase().includes(keyword));
+    });
   }, [products, search]);
 
-  const subtotal = cartItems.reduce(
-    (sum, item) => sum + Number(item.price || 0) * item.qty,
-    0
-  );
+  const subtotal = useMemo(() => {
+    return cart.reduce((sum, item) => {
+      return sum + Number(item.quantity) * Number(item.unit_price);
+    }, 0);
+  }, [cart]);
 
-  const tax = 0;
-  const total = subtotal + tax;
+  const taxTotal = 0;
+  const grandTotal = subtotal + taxTotal;
 
   function addToCart(product) {
-    setCreatedOrder(null);
-
-    setCartItems((current) => {
-      const existing = current.find((item) => item.id === product.id);
+    setCart((current) => {
+      const existing = current.find((item) => item.product_id === product.id);
 
       if (existing) {
         return current.map((item) =>
-          item.id === product.id ? { ...item, qty: item.qty + 1 } : item
+          item.product_id === product.id
+            ? { ...item, quantity: Number(item.quantity) + 1 }
+            : item
         );
       }
 
       return [
         ...current,
         {
-          id: product.id,
-          name: product.name,
-          sku: product.sku,
-          price: Number(product.price || 0),
-          qty: 1,
+          product_id: product.id,
+          product_name: product.name,
+          unit_price: getProductPrice(product),
+          quantity: 1,
         },
       ];
     });
   }
 
-  function increaseQty(productId) {
-    setCartItems((current) =>
+  function updateQuantity(productId, quantity) {
+    const nextQuantity = Number(quantity || 0);
+
+    if (nextQuantity <= 0) {
+      setCart((current) => current.filter((item) => item.product_id !== productId));
+      return;
+    }
+
+    setCart((current) =>
       current.map((item) =>
-        item.id === productId ? { ...item, qty: item.qty + 1 } : item
+        item.product_id === productId
+          ? { ...item, quantity: nextQuantity }
+          : item
       )
     );
   }
 
-  function decreaseQty(productId) {
-    setCartItems((current) =>
-      current
-        .map((item) =>
-          item.id === productId ? { ...item, qty: item.qty - 1 } : item
-        )
-        .filter((item) => item.qty > 0)
-    );
-  }
-
   function clearCart() {
-    setCartItems([]);
-    setCreatedOrder(null);
+    setCart([]);
+    setCustomerName("");
+    setCustomerPhone("");
+    setSelectedPaymentMethod("cash");
+    setBakongQrData(null);
+    setBakongQrImage("");
+    setBakongCheckMessage("");
   }
 
-  async function handleCreateOrder(event) {
-    event.preventDefault();
+  async function generateBakongQr() {
+    if (cart.length === 0) return;
 
-    if (cartItems.length === 0) {
-      return;
-    }
-
-    setIsCreatingOrder(true);
+    setIsGeneratingBakong(true);
     setError("");
-    setCreatedOrder(null);
+    setBakongCheckMessage("");
 
     try {
-      const response = await apiRequest("/admin/pos/orders", {
+      const billNumber = `POS-${Date.now()}`;
+
+      const response = await apiRequest("/admin/bakong/generate-qr", {
         method: "POST",
         body: JSON.stringify({
-          order_type: orderType,
-          table_label: orderType === "dine_in" ? tableLabel : null,
-          customer_name: customerName || null,
-          customer_phone: customerPhone || null,
-          payment_method: paymentMethod,
-          amount_paid: paymentMethod === "unpaid" ? 0 : total,
-          items: cartItems.map((item) => ({
-            product_id: item.id,
-            quantity: item.qty,
-          })),
+          amount: Number(grandTotal.toFixed(2)),
+          bill_number: billNumber,
+          store_label: "KhmerPOS",
+          terminal_label: "POS",
         }),
       });
 
-      setCreatedOrder(response.data);
-      setCartItems([]);
-      setIsPayModalOpen(false);
+      const qrPayload = response.data.qr;
+      const qrImage = await QRCode.toDataURL(qrPayload, {
+        width: 280,
+        margin: 2,
+        errorCorrectionLevel: "M",
+      });
+
+      setBakongQrData(response.data);
+      setBakongQrImage(qrImage);
+      setIsBakongModalOpen(true);
+    } catch (exception) {
+      setError(exception.message || "Failed to generate Bakong QR.");
+    } finally {
+      setIsGeneratingBakong(false);
+    }
+  }
+
+  async function checkBakongPayment() {
+    if (!bakongQrData?.md5) return;
+
+    setIsCheckingBakong(true);
+    setBakongCheckMessage("");
+
+    try {
+      const response = await apiRequest("/admin/bakong/check-payment", {
+        method: "POST",
+        body: JSON.stringify({
+          md5: bakongQrData.md5,
+        }),
+      });
+
+      setBakongCheckMessage(JSON.stringify(response.data.response));
+    } catch (exception) {
+      setBakongCheckMessage(exception.message || "Unable to check payment.");
+    } finally {
+      setIsCheckingBakong(false);
+    }
+  }
+
+  async function createOrder(paymentMethod = selectedPaymentMethod) {
+    if (cart.length === 0) return;
+
+    if (paymentMethod === "bakong_qr" && !bakongQrData) {
+      await generateBakongQr();
+      return;
+    }
+
+    setIsSaving(true);
+    setError("");
+
+    try {
+      const payload = {
+        order_type: orderType,
+        table_label: orderType === "dine_in" ? tableLabel || "A1" : null,
+        customer_name: customerName || null,
+        customer_phone: customerPhone || null,
+        payment_method: paymentMethod,
+        notes:
+          paymentMethod === "bakong_qr" && bakongQrData
+            ? `Bakong QR MD5: ${bakongQrData.md5 || ""}, Bill: ${bakongQrData.bill_number || ""}`
+            : paymentMethod === "unpaid"
+              ? "Order saved as unpaid."
+              : null,
+        items: cart.map((item) => ({
+          product_id: item.product_id,
+          quantity: Number(item.quantity),
+          unit_price: Number(item.unit_price),
+        })),
+      };
+
+      await apiRequest("/admin/pos/orders", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      setIsBakongModalOpen(false);
+      clearCart();
       await loadData();
     } catch (exception) {
       setError(exception.message || "Failed to create POS order.");
     } finally {
-      setIsCreatingOrder(false);
+      setIsSaving(false);
     }
   }
 
   if (isLoading) {
-    return <LoadingCard message="Loading POS products..." />;
+    return <LoadingCard message="Loading POS..." />;
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {error ? <ErrorAlert message={error} onRetry={loadData} /> : null}
 
-      {createdOrder ? (
-        <div className="rounded-2xl border border-green-200 bg-green-50 p-5 shadow-sm">
-          <p className="text-sm font-black text-green-800">
-            Order created successfully: {createdOrder.order_number}
-          </p>
-          <p className="mt-1 text-sm text-green-700">
-            Total: ${Number(createdOrder.grand_total || 0).toFixed(2)} • Payment:{" "}
-            {createdOrder.payment_status}
-          </p>
-        </div>
-      ) : null}
-
-      <div className="grid gap-5 xl:grid-cols-[1fr_420px]">
-        <div>
+      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+        <div className="space-y-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
               <div>
-                <h3 className="text-lg font-bold text-slate-950">POS Products</h3>
+                <h3 className="text-lg font-bold text-slate-950">
+                  POS Products
+                </h3>
                 <p className="text-sm text-slate-500">
                   Select products and create real POS orders.
                 </p>
@@ -188,7 +284,7 @@ export default function POSPage() {
 
               <button
                 onClick={loadData}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
               >
                 Refresh
               </button>
@@ -203,77 +299,65 @@ export default function POSPage() {
           </div>
 
           {filteredProducts.length === 0 ? (
-            <div className="mt-5">
-              <EmptyState
-                title="No products found"
-                description="Create products or run demo seeder first."
-              />
-            </div>
+            <EmptyState
+              title="No products found"
+              description="Create products or run demo seeder first."
+            />
           ) : (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filteredProducts.map((product) => (
                 <button
                   key={product.id}
                   onClick={() => addToCart(product)}
-                  disabled={!product.is_available || product.status !== "active"}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                 >
-                  <div className="flex h-24 items-center justify-center rounded-xl bg-slate-100 text-sm font-semibold text-slate-400">
-                    {product.image_url ? (
-                      <img
-                        src={product.image_url}
-                        alt={product.name}
-                        className="h-full w-full rounded-xl object-cover"
-                      />
-                    ) : (
-                      "Product Image"
-                    )}
-                  </div>
+                  {product.image_url ? (
+                    <img
+                      src={product.image_url}
+                      alt={product.name}
+                      className="mb-4 h-32 w-full rounded-xl object-cover"
+                    />
+                  ) : (
+                    <div className="mb-4 flex h-32 w-full items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-slate-400">
+                      No Image
+                    </div>
+                  )}
 
-                  <div className="mt-4 flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-bold text-slate-950">{product.name}</h3>
-                      <p className="mt-1 text-xs font-semibold text-slate-500">
+                      <p className="font-black text-slate-950">{product.name}</p>
+                      <p className="mt-1 text-sm text-slate-500">
                         {product.category?.name || "No category"}
                       </p>
                     </div>
 
-                    <span
-                      className={[
-                        "rounded-full px-2.5 py-1 text-xs font-bold",
-                        product.is_available
-                          ? "bg-green-50 text-green-700"
-                          : "bg-red-50 text-red-700",
-                      ].join(" ")}
-                    >
-                      {product.is_available ? "Available" : "Off"}
+                    <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
+                      Available
                     </span>
                   </div>
 
-                  <p className="mt-3 text-lg font-black text-blue-700">
-                    ${Number(product.price || 0).toFixed(2)}
+                  <p className="mt-4 text-xl font-black text-blue-700">
+                    {formatMoney(getProductPrice(product))}
                   </p>
-
-                  <p className="mt-1 text-xs text-slate-400">
-                    Stock:{" "}
-                    {product.stock
-                      ? Number(product.stock.available_qty || 0).toFixed(3)
-                      : "0.000"}
+                  <p className="mt-1 text-sm text-slate-500">
+                    Stock: {getStock(product).toFixed(3)}
                   </p>
                 </button>
               ))}
             </div>
           )}
 
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="border-b border-slate-200 p-5">
-              <h3 className="text-lg font-bold text-slate-950">Recent POS Orders</h3>
+              <h3 className="text-lg font-bold text-slate-950">
+                Recent POS Orders
+              </h3>
               <p className="text-sm text-slate-500">
                 Latest real POS orders from backend.
               </p>
             </div>
 
-            {orders.length === 0 ? (
+            {recentOrders.length === 0 ? (
               <div className="p-5">
                 <EmptyState
                   title="No POS orders yet"
@@ -282,25 +366,26 @@ export default function POSPage() {
               </div>
             ) : (
               <div className="divide-y divide-slate-200">
-                {orders.slice(0, 6).map((order) => (
+                {recentOrders.slice(0, 6).map((order) => (
                   <div
                     key={order.id}
-                    className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 p-5 md:flex-row md:items-center md:justify-between"
                   >
                     <div>
-                      <p className="font-bold text-slate-950">
+                      <p className="font-black text-slate-950">
                         {order.order_number}
                       </p>
                       <p className="mt-1 text-sm text-slate-500">
-                        {order.order_type} • {order.status}
+                        {order.order_type} • {order.table_label || "No table"} •{" "}
+                        {order.status}
                       </p>
                     </div>
 
-                    <div className="text-sm sm:text-right">
-                      <p className="font-bold text-slate-950">
-                        ${Number(order.grand_total || 0).toFixed(2)}
+                    <div className="text-left md:text-right">
+                      <p className="font-black text-blue-700">
+                        {formatMoney(order.grand_total)}
                       </p>
-                      <p className="mt-1 text-slate-500">
+                      <p className="mt-1 text-xs font-bold text-slate-500">
                         {order.payment_status}
                       </p>
                     </div>
@@ -312,25 +397,29 @@ export default function POSPage() {
         </div>
 
         <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+          <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5">
             <div>
               <h3 className="text-lg font-bold text-slate-950">Current Order</h3>
-              <p className="text-sm text-slate-500">
-                {orderType} {orderType === "dine_in" ? `• Table ${tableLabel}` : ""}
+              <p className="mt-1 text-sm text-slate-500">
+                {orderType}
+                {orderType === "dine_in" ? ` • Table ${tableLabel || "A1"}` : ""}
               </p>
             </div>
+
             <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
               Open
             </span>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
             <div>
-              <label className="text-xs font-bold text-slate-600">Order Type</label>
+              <label className="text-sm font-bold text-slate-700">
+                Order Type
+              </label>
               <select
                 value={orderType}
                 onChange={(event) => setOrderType(event.target.value)}
-                className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+                className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
               >
                 <option value="dine_in">Dine In</option>
                 <option value="takeaway">Takeaway</option>
@@ -338,112 +427,155 @@ export default function POSPage() {
               </select>
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-600">Table</label>
-              <input
-                value={tableLabel}
-                onChange={(event) => setTableLabel(event.target.value)}
-                disabled={orderType !== "dine_in"}
-                className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50 disabled:bg-slate-100"
-                placeholder="A1"
-              />
-            </div>
+            {orderType === "dine_in" ? (
+              <div>
+                <label className="text-sm font-bold text-slate-700">
+                  Table
+                </label>
+                <input
+                  value={tableLabel}
+                  onChange={(event) => setTableLabel(event.target.value)}
+                  className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+                  placeholder="A1"
+                />
+              </div>
+            ) : null}
           </div>
 
-          {cartItems.length === 0 ? (
-            <div className="mt-5">
-              <EmptyState
-                title="Cart is empty"
-                description="Click products to add them to current POS order."
-              />
-            </div>
-          ) : (
-            <div className="mt-5 space-y-3">
-              {cartItems.map((item) => (
-                <div key={item.id} className="rounded-xl bg-slate-50 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-slate-950">{item.name}</p>
+          <div className="mt-4">
+            <label className="text-sm font-bold text-slate-700">
+              Payment Method
+            </label>
+            <select
+              value={selectedPaymentMethod}
+              onChange={(event) => {
+                setSelectedPaymentMethod(event.target.value);
+                setBakongQrData(null);
+                setBakongQrImage("");
+                setBakongCheckMessage("");
+              }}
+              className="mt-2 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+            >
+              {paymentMethods.map((method) => (
+                <option key={method.value} value={method.value}>
+                  {method.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <input
+              value={customerName}
+              onChange={(event) => setCustomerName(event.target.value)}
+              className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+              placeholder="Customer name optional"
+            />
+
+            <input
+              value={customerPhone}
+              onChange={(event) => setCustomerPhone(event.target.value)}
+              className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+              placeholder="Customer phone optional"
+            />
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-dashed border-slate-300 p-4">
+            {cart.length === 0 ? (
+              <div className="py-8 text-center">
+                <p className="font-black text-slate-950">Cart is empty</p>
+                <p className="mt-2 text-sm text-slate-500">
+                  Click products to add them to current POS order.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {cart.map((item) => (
+                  <div
+                    key={item.product_id}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-950">
+                        {item.product_name}
+                      </p>
                       <p className="text-sm text-slate-500">
-                        ${Number(item.price || 0).toFixed(2)} each
+                        {formatMoney(item.unit_price)}
                       </p>
                     </div>
 
-                    <p className="font-bold text-slate-950">
-                      ${(Number(item.price || 0) * item.qty).toFixed(2)}
-                    </p>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={item.quantity}
+                      onChange={(event) =>
+                        updateQuantity(item.product_id, event.target.value)
+                      }
+                      className="w-20 rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-bold"
+                    />
                   </div>
+                ))}
+              </div>
+            )}
+          </div>
 
-                  <div className="mt-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => decreaseQty(item.id)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white font-bold text-slate-700 hover:bg-slate-100"
-                      >
-                        -
-                      </button>
-                      <span className="min-w-8 text-center text-sm font-bold text-slate-950">
-                        {item.qty}
-                      </span>
-                      <button
-                        onClick={() => increaseQty(item.id)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white font-bold text-slate-700 hover:bg-slate-100"
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    <button
-                      onClick={() => decreaseQty(item.id)}
-                      className="text-xs font-bold text-red-600 hover:text-red-700"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-6 space-y-3 border-t border-slate-200 pt-5 text-sm">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Subtotal</span>
-              <span className="font-semibold text-slate-950">
-                ${subtotal.toFixed(2)}
+          <div className="mt-5 space-y-3 border-t border-slate-200 pt-5">
+            <div className="flex justify-between text-sm text-slate-500">
+              <span>Subtotal</span>
+              <span className="font-bold text-slate-950">
+                {formatMoney(subtotal)}
               </span>
             </div>
 
-            <div className="flex justify-between">
-              <span className="text-slate-500">Tax</span>
-              <span className="font-semibold text-slate-950">${tax.toFixed(2)}</span>
+            <div className="flex justify-between text-sm text-slate-500">
+              <span>Tax</span>
+              <span className="font-bold text-slate-950">
+                {formatMoney(taxTotal)}
+              </span>
             </div>
 
-            <div className="flex justify-between text-lg">
-              <span className="font-bold text-slate-950">Total</span>
-              <span className="font-bold text-blue-700">${total.toFixed(2)}</span>
+            <div className="flex justify-between text-xl font-black text-slate-950">
+              <span>Total</span>
+              <span className="text-blue-700">{formatMoney(grandTotal)}</span>
             </div>
-          </div>
 
-          <div className="mt-6 grid gap-3">
-            <button
-              onClick={() => setIsPayModalOpen(true)}
-              disabled={cartItems.length === 0}
-              className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
-            >
-              Pay Now
-            </button>
+            {selectedPaymentMethod === "bakong_qr" ? (
+              <button
+                onClick={generateBakongQr}
+                disabled={cart.length === 0 || isGeneratingBakong || isSaving}
+                className="w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white hover:bg-red-700 disabled:bg-red-300"
+              >
+                {isGeneratingBakong ? "Generating QR..." : "Generate Bakong QR"}
+              </button>
+            ) : (
+              <button
+                onClick={() => createOrder(selectedPaymentMethod)}
+                disabled={cart.length === 0 || isSaving}
+                className="w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:bg-blue-300"
+              >
+                {isSaving
+                  ? "Saving..."
+                  : selectedPaymentMethod === "unpaid"
+                    ? "Save Unpaid Order"
+                    : `Pay With ${
+                        paymentMethods.find((item) => item.value === selectedPaymentMethod)?.label || "Selected Method"
+                      }`}
+              </button>
+            )}
 
             <button
-              disabled={cartItems.length === 0}
-              className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
+              onClick={() => createOrder("unpaid")}
+              disabled={cart.length === 0 || isSaving}
+              className="w-full rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
-              Send KOT
+              Save As Unpaid / Send KOT
             </button>
 
             <button
               onClick={clearCart}
-              disabled={cartItems.length === 0}
-              className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
+              disabled={cart.length === 0 || isSaving}
+              className="w-full rounded-xl border border-red-200 px-5 py-3 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
             >
               Clear Cart
             </button>
@@ -451,98 +583,78 @@ export default function POSPage() {
         </aside>
       </div>
 
-      {isPayModalOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
-          <div className="my-8 w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
+      {isBakongModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4">
+          <div className="my-8 w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5">
               <div>
                 <h3 className="text-xl font-black text-slate-950">
-                  Confirm POS Payment
+                  Bakong KHQR Payment
                 </h3>
                 <p className="mt-1 text-sm text-slate-500">
-                  This will create a real order, deduct stock, and record payment.
+                  Customer scans this QR with Bakong or bank app.
                 </p>
               </div>
 
               <button
-                onClick={() => setIsPayModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50"
+                onClick={() => setIsBakongModalOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
               >
                 Close
               </button>
             </div>
 
-            <form onSubmit={handleCreateOrder} className="mt-6 space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="text-sm font-bold text-slate-700">
-                    Customer Name
-                  </label>
-                  <input
-                    value={customerName}
-                    onChange={(event) => setCustomerName(event.target.value)}
-                    className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
-                    placeholder="Optional"
+            <div className="mt-6 text-center">
+              <div className="mx-auto inline-flex rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+                {bakongQrImage ? (
+                  <img
+                    src={bakongQrImage}
+                    alt="Bakong KHQR"
+                    className="h-72 w-72"
                   />
-                </div>
-
-                <div>
-                  <label className="text-sm font-bold text-slate-700">
-                    Customer Phone
-                  </label>
-                  <input
-                    value={customerPhone}
-                    onChange={(event) => setCustomerPhone(event.target.value)}
-                    className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
-                    placeholder="Optional"
-                  />
-                </div>
+                ) : null}
               </div>
 
-              <div>
-                <label className="text-sm font-bold text-slate-700">
-                  Payment Method
-                </label>
-                <select
-                  value={paymentMethod}
-                  onChange={(event) => setPaymentMethod(event.target.value)}
-                  className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
-                >
-                  <option value="cash">Cash</option>
-                  <option value="card">Card</option>
-                  <option value="bakong_qr">Bakong QR</option>
-                  <option value="wallet">Wallet</option>
-                  <option value="unpaid">Unpaid</option>
-                </select>
-              </div>
+              <p className="mt-5 text-3xl font-black text-red-600">
+                {formatMoney(bakongQrData?.amount)}
+              </p>
 
-              <div className="rounded-2xl bg-slate-50 p-4">
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-500">Items</span>
-                  <span className="font-bold text-slate-950">{cartItems.length}</span>
-                </div>
-                <div className="mt-2 flex justify-between text-lg">
-                  <span className="font-black text-slate-950">Total</span>
-                  <span className="font-black text-blue-700">${total.toFixed(2)}</span>
-                </div>
-              </div>
+              <p className="mt-2 text-sm font-bold text-slate-700">
+                Bill: {bakongQrData?.bill_number}
+              </p>
 
-              <div className="grid grid-cols-2 gap-3">
+              <p className="mt-1 text-xs text-slate-400 break-all">
+                MD5: {bakongQrData?.md5 || "N/A"}
+              </p>
+
+              <div className="mt-6 grid gap-3">
                 <button
-                  type="button"
-                  onClick={() => setIsPayModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                  onClick={checkBakongPayment}
+                  disabled={isCheckingBakong || !bakongQrData?.md5}
+                  className="rounded-xl border border-red-200 px-5 py-3 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"
                 >
-                  Cancel
+                  {isCheckingBakong ? "Checking..." : "Check Bakong Payment"}
                 </button>
+
+                {bakongCheckMessage ? (
+                  <div className="rounded-xl bg-slate-50 p-3 text-left text-xs font-semibold text-slate-600 break-all">
+                    {bakongCheckMessage}
+                  </div>
+                ) : null}
+
                 <button
-                  disabled={isCreatingOrder}
+                  onClick={() => createOrder("bakong_qr")}
+                  disabled={isSaving}
                   className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700 disabled:bg-blue-300"
                 >
-                  {isCreatingOrder ? "Creating..." : "Create Order"}
+                  {isSaving ? "Creating Order..." : "Create Paid Order"}
                 </button>
               </div>
-            </form>
+
+              <p className="mt-4 text-xs text-slate-500">
+                Use “Create Paid Order” after customer payment is confirmed in your Bakong/bank app.
+              </p>
+            </div>
           </div>
         </div>
       ) : null}

@@ -22,83 +22,49 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 
 const navigation = [
-  { label: "Dashboard", href: "/", icon: LayoutDashboard },
-  { label: "POS", href: "/pos", icon: ShoppingCart },
-  { label: "Orders", href: "/orders", icon: ClipboardList },
-  { label: "Businesses", href: "/businesses", icon: Building2 },
-  { label: "Branches", href: "/branches", icon: MapPin },
-  { label: "Products", href: "/products", icon: PackageSearch },
-  { label: "Categories", href: "/categories", icon: Tags },
-  { label: "Inventory", href: "/inventory", icon: Boxes },
-  { label: "Customers", href: "/customers", icon: Users },
-  { label: "Vendors", href: "/vendors", icon: Store },
-  { label: "Delivery", href: "/delivery", icon: Truck },
-  { label: "Payments", href: "/payments", icon: CreditCard },
-  { label: "Reports", href: "/reports", icon: FileText },
-  { label: "Settings", href: "/settings", icon: Settings },
+  { label: "Dashboard", href: "/", icon: LayoutDashboard, roles: ["super_admin", "admin", "manager", "cashier", "inventory_staff", "delivery_manager", "vendor_manager", "support"] },
+  { label: "POS", href: "/pos", icon: ShoppingCart, roles: ["super_admin", "admin", "manager", "cashier"] },
+  { label: "Orders", href: "/orders", icon: ClipboardList, roles: ["super_admin", "admin", "manager", "cashier"] },
+  { label: "Businesses", href: "/businesses", icon: Building2, roles: ["super_admin", "admin"] },
+  { label: "Branches", href: "/branches", icon: MapPin, roles: ["super_admin", "admin"] },
+  { label: "Products", href: "/products", icon: PackageSearch, roles: ["super_admin", "admin", "manager", "inventory_staff", "vendor_manager"] },
+  { label: "Categories", href: "/categories", icon: Tags, roles: ["super_admin", "admin", "manager", "inventory_staff", "vendor_manager"] },
+  { label: "Inventory", href: "/inventory", icon: Boxes, roles: ["super_admin", "admin", "manager", "inventory_staff"] },
+  { label: "Purchases", href: "/purchases", icon: FileText, roles: ["super_admin", "admin", "manager", "inventory_staff", "vendor_manager"] },
+  { label: "Customers", href: "/customers", icon: Users, roles: ["super_admin", "admin", "manager", "cashier", "support"] },
+  { label: "Staff", href: "/staff", icon: Users, roles: ["super_admin", "admin"] },
+  { label: "Vendors", href: "/vendors", icon: Store, roles: ["super_admin", "admin", "manager", "vendor_manager"] },
+  { label: "Delivery", href: "/delivery", icon: Truck, roles: ["super_admin", "admin", "manager", "delivery_manager"] },
+  { label: "Payments", href: "/payments", icon: CreditCard, roles: ["super_admin", "admin", "manager", "cashier"] },
+  { label: "Expenses", href: "/expenses", icon: FileText, roles: ["super_admin", "admin", "manager"] },
+  { label: "Reports", href: "/reports", icon: FileText, roles: ["super_admin", "admin", "manager"] },
+  { label: "Settings", href: "/settings", icon: Settings, roles: ["super_admin", "admin"] },
 ];
 
 const pageTitles = {
-  "/": {
-    title: "Commerce Dashboard",
-    subtitle: "Monitor POS, sales, delivery, vendors, and inventory.",
-  },
-  "/pos": {
-    title: "Restaurant POS",
-    subtitle: "Create dine-in, takeaway, and delivery POS orders.",
-  },
-  "/orders": {
-    title: "Order Management",
-    subtitle: "View orders, update statuses, print receipt, and print KOT.",
-  },
-  "/businesses": {
-    title: "Business Management",
-    subtitle: "Manage companies, restaurants, and future SaaS tenants.",
-  },
-  "/branches": {
-    title: "Branch Management",
-    subtitle: "Manage physical branches, stores, and operating locations.",
-  },
-  "/products": {
-    title: "Product Management",
-    subtitle: "Manage products, prices, images, and stock setup.",
-  },
-  "/categories": {
-    title: "Category Management",
-    subtitle: "Organize products into POS and marketplace categories.",
-  },
-  "/inventory": {
-    title: "Inventory Management",
-    subtitle: "Track stock, stock movement, and low-stock products.",
-  },
-  "/customers": {
-    title: "Customer Management",
-    subtitle: "Manage customer profiles, loyalty points, and order history.",
-  },
-  "/vendors": {
-    title: "Vendor Management",
-    subtitle: "Manage restaurants, shops, stores, and future marketplace vendors.",
-  },
-  "/delivery": {
-    title: "Hyperlocal Delivery",
-    subtitle: "Assign riders and monitor delivery order statuses.",
-  },
-  "/payments": {
-    title: "Payments",
-    subtitle: "Manage cash, card, Bakong QR, and payment transactions.",
-  },
-  "/reports": {
-    title: "Reports Dashboard",
-    subtitle: "Analyze sales, products, payments, delivery, and inventory alerts.",
-  },
-  "/settings": {
-    title: "System Settings",
-    subtitle: "Configure platform, business, branch, and marketplace settings.",
-  },
+  "/": { title: "Commerce Dashboard", subtitle: "Monitor POS, sales, delivery, vendors, and inventory." },
+  "/pos": { title: "Restaurant POS", subtitle: "Create dine-in, takeaway, and delivery POS orders." },
+  "/orders": { title: "Order Management", subtitle: "View orders, update statuses, print receipt, and print KOT." },
+  "/businesses": { title: "Business Management", subtitle: "Manage companies, restaurants, and future SaaS tenants." },
+  "/branches": { title: "Branch Management", subtitle: "Manage physical branches, stores, and operating locations." },
+  "/products": { title: "Product Management", subtitle: "Manage products, prices, images, and stock setup." },
+  "/categories": { title: "Category Management", subtitle: "Organize products into POS and marketplace categories." },
+  "/inventory": { title: "Inventory Management", subtitle: "Track stock, stock movement, and low-stock products." },
+  "/purchases": { title: "Purchases", subtitle: "Manage suppliers, purchase orders, and stock receiving." },
+  "/customers": { title: "Customer Management", subtitle: "Manage customer profiles, loyalty points, and order history." },
+  "/staff": { title: "Staff Management", subtitle: "Manage admin users, cashiers, managers, and operational roles." },
+  "/vendors": { title: "Vendor Management", subtitle: "Manage restaurants, shops, stores, and future marketplace vendors." },
+  "/delivery": { title: "Hyperlocal Delivery", subtitle: "Assign riders and monitor delivery order statuses." },
+  "/payments": { title: "Payments", subtitle: "Manage cash, card, Bakong QR, and payment transactions." },
+  "/expenses": { title: "Expenses", subtitle: "Manage costs, profit/loss, and business spending." },
+  "/reports": { title: "Reports Dashboard", subtitle: "Analyze sales, products, payments, delivery, and inventory alerts." },
+  "/settings": { title: "System Settings", subtitle: "Configure platform, business, branch, and marketplace settings." },
 };
 
 function SidebarContent({ onNavigate }) {
   const { user, logout } = useAuth();
+  const role = user?.role || "cashier";
+  const allowedNavigation = navigation.filter((item) => item.roles.includes(role));
 
   return (
     <div className="flex h-full flex-col">
@@ -107,13 +73,11 @@ function SidebarContent({ onNavigate }) {
           KP
         </div>
         <h1 className="mt-4 text-2xl font-bold text-slate-950">KhmerPOS</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          POS + Hyperlocal Commerce
-        </p>
+        <p className="mt-1 text-sm text-slate-500">POS + Hyperlocal Commerce</p>
       </div>
 
       <nav className="space-y-1 overflow-y-auto pr-1">
-        {navigation.map((item) => {
+        {allowedNavigation.map((item) => {
           const Icon = item.icon;
 
           return (
@@ -141,9 +105,7 @@ function SidebarContent({ onNavigate }) {
       <div className="mt-auto space-y-4 pt-4">
         <div className="rounded-2xl bg-slate-50 p-4">
           <p className="text-sm font-black text-slate-950">{user?.name}</p>
-          <p className="mt-1 text-xs font-semibold text-slate-500">
-            {user?.role}
-          </p>
+          <p className="mt-1 text-xs font-semibold text-slate-500">Role: {role}</p>
         </div>
 
         <button

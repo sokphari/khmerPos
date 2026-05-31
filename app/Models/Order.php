@@ -16,6 +16,7 @@ class Order extends Model
         'branch_id',
         'created_by',
         'customer_id',
+        'restaurant_table_id',
         'order_type',
         'order_source',
         'table_label',
@@ -57,6 +58,11 @@ class Order extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function restaurantTable()
+    {
+        return $this->belongsTo(RestaurantTable::class);
     }
 
     public function items()

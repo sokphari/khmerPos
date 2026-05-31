@@ -452,8 +452,8 @@ Delivery + Customer Ordering
 Then expand to:
 Multi-vendor Marketplace
 
-Then expand to:
-Grocery + Pharmacy + SaaS Store Builder
+    Then expand to:
+    Grocery + Pharmacy + SaaS Store Builder
 
 Then expand to:
 Multi-city Enterprise Commerce Platform
